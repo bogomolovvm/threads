@@ -1,4 +1,5 @@
 import java.util.*;
+import java.util.concurrent.*;
 
 public class Main {
 
@@ -10,16 +11,28 @@ public class Main {
 
         long startTs = System.currentTimeMillis(); // start time
 
-        List<Thread> threads = Arrays.stream(texts)
-                .map(text -> {
-                    Thread t = new Thread( ()-> Main.calculateSize(text));
-                    t.start();
-                    return t;
-                }).toList();
+        ExecutorService executor = Executors.newFixedThreadPool(25);
 
-        for (Thread thread : threads) {
-            thread.join();
+        List<Callable<Integer>> tasks = new ArrayList<>(25);
+
+        for (String text : texts) {
+            tasks.add(() -> Main.calculateSize(text));
         }
+
+        List<Future<Integer>> futures = executor.invokeAll(tasks);
+
+        int max = futures.stream()
+                .map(f -> {
+                    try {
+                        return f.get();
+                    } catch (InterruptedException | ExecutionException e) {
+                        throw new RuntimeException(e);
+                    }
+                })
+                .max(Integer::compare)
+                .orElse(0);
+
+        System.out.println(max);
 
         long endTs = System.currentTimeMillis(); // end time
 
